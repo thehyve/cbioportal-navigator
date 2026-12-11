@@ -10,6 +10,7 @@
  */
 
 import { SessionGroupData } from './groupBuilder.js';
+import { portalFetch } from '../shared/portalAuth.js';
 
 /**
  * Comparison session data structure
@@ -61,7 +62,7 @@ export class ComparisonSessionClient {
     ): Promise<ComparisonSessionResponse> {
         const url = `${this.baseUrl}/api/session/comparison_session`;
 
-        const response = await fetch(url, {
+        const response = await portalFetch(url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -70,9 +71,9 @@ export class ComparisonSessionClient {
         });
 
         if (!response.ok) {
-            const errorText = await response.text();
+            await response.body?.cancel();
             throw new Error(
-                `Failed to create comparison session (${response.status}): ${errorText}`
+                `Failed to create comparison session (HTTP ${response.status}).`
             );
         }
 
@@ -89,12 +90,12 @@ export class ComparisonSessionClient {
     async getSession(id: string): Promise<ComparisonSession & { id: string }> {
         const url = `${this.baseUrl}/api/session/comparison_session/${id}`;
 
-        const response = await fetch(url);
+        const response = await portalFetch(url);
 
         if (!response.ok) {
-            const errorText = await response.text();
+            await response.body?.cancel();
             throw new Error(
-                `Failed to retrieve comparison session (${response.status}): ${errorText}`
+                `Failed to retrieve comparison session (HTTP ${response.status}).`
             );
         }
 

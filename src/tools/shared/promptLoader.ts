@@ -11,6 +11,7 @@
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { getConfig } from './config.js';
 
 // Get __dirname equivalent in ES modules
 const __filename = fileURLToPath(import.meta.url);
@@ -41,7 +42,13 @@ export function initPrompts(): void {
     for (const name of PROMPT_NAMES) {
         const filename = toLocalFilename(name);
         const absolutePath = join(__dirname, '../../prompts', filename);
-        resolvedPrompts.set(name, readFileSync(absolutePath, 'utf-8'));
+        resolvedPrompts.set(
+            name,
+            readFileSync(absolutePath, 'utf-8').replaceAll(
+                'https://www.cbioportal.org',
+                getConfig().baseUrl
+            )
+        );
     }
 }
 

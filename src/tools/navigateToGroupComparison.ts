@@ -344,7 +344,9 @@ export async function navigateToGroupComparison(
 
     // Create comparison session
     const config = getConfig();
-    const sessionClient = new ComparisonSessionClient(config.baseUrl);
+    const sessionClient = new ComparisonSessionClient(
+        process.env.CBIOPORTAL_API_URL || config.baseUrl
+    );
     const { id: sessionId } = await sessionClient.createSession({
         groups: sessionGroups,
         origin: studyIds,

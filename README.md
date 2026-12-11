@@ -103,6 +103,23 @@ environment:
 | `MCP_TRANSPORT` | Transport mode (`stdio` or `http`) | `stdio` |
 | `PORT` | HTTP server port (HTTP mode only) | `8002` |
 
+### Portal Token and Per-user Study Filtering (The Hyve)
+
+For private portals behind Keycloak, where Navigator is used from a multi-user chat (LibreChat in [cbioportal-automation](https://github.com/thehyve/cbioportal-automation), see its `docs/services/ai-chat.md`). Navigator reads the portal with one service user's token, which can see every study. Per-user study filtering then limits each call to the studies of the chat user who is asking, so the filter must be on whenever that token can see studies a chat user may not.
+
+| Variable | Description |
+|----------|-------------|
+| `CBIOPORTAL_API_URL` | Internal portal URL for API and session calls, for example `http://cbioportal:8080`. Links still use `CBIOPORTAL_BASE_URL`. |
+| `CBIOPORTAL_DATA_ACCESS_TOKEN_FILE` | File with the service user's downloaded Data Access Token, sent as the Bearer token. It is re-read after a 401, so a renewed token needs no restart. |
+| `CBIOPORTAL_OAUTH_TOKEN_URL`, `CBIOPORTAL_OAUTH_CLIENT_ID`, `CBIOPORTAL_OAUTH_CLIENT_SECRET_FILE`, `CBIOPORTAL_OAUTH_REFRESH_TOKEN_FILE` | Alternative for a single local user: exchange an offline token for access tokens. Not used by the chat setup. |
+| `NAVIGATOR_STUDY_FILTERING` | `on` or `off`. Required in HTTP mode with a portal token. `on` needs HTTP mode, a token, and the settings below. |
+| `NAVIGATOR_BRIDGE_SECRET` | Shared secret the chat sends with the user's identity headers (`x-user-email`, `x-user-id`, `x-user-email-verified`, `x-cbioportal-mcp-bridge-secret`). Calls without a valid identity get 401. |
+| `NAVIGATOR_GRANTS_CLICKHOUSE_URL`, `NAVIGATOR_GRANTS_CLICKHOUSE_USER`, `NAVIGATOR_GRANTS_CLICKHOUSE_PASSWORD` (or `_PASSWORD_FILE`), `NAVIGATOR_GRANTS_CLICKHOUSE_DATABASE` | The chat database that holds the study grants (`user_study` view, maintained by cbioportal-mcp). The user only needs `SELECT` on its `email`, `cancer_study_identifier` and `valid_until` columns. |
+
+With filtering on, the checks run centrally in `src/tools/shared/studyAccess.ts`, for every portal API and session call. Requests that mention a study the user may not see are refused, responses that contain one are dropped, and the study list is trimmed. The health endpoint reports `"studyFiltering"`.
+
+Upstream has since added its own per-user authentication (`MCP_AUTH_MODE`, cBioPortal/cbioportal-navigator#64 and cBioPortal/cbioportal-navigator#65), in which cBioPortal checks each user's own token. This branch is based on the upstream commit before those changes.
+
 ### Datadog Tool Metrics
 
 Each MCP tool call emits one OpenTelemetry span (`mcp.tool/<tool>`) and

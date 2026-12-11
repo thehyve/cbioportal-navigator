@@ -384,7 +384,9 @@ async function navigateToResultsView(
             .join('+');
 
         const config = getConfig();
-        const sessionClient = new MainSessionClient(config.baseUrl);
+        const sessionClient = new MainSessionClient(
+            process.env.CBIOPORTAL_API_URL || config.baseUrl
+        );
         const { id: sessionId } = await sessionClient.createSession({
             cancer_study_list: studyIds.join(','),
             gene_list: validGeneEntries.join('\n'),

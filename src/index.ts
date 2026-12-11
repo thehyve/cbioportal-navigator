@@ -26,6 +26,14 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import express from 'express';
 
 import { setConfig } from './tools/shared/config.js';
+import { fetchStudyCatalog, getPortalAuth } from './tools/shared/portalAuth.js';
+import {
+    filteringEnabled,
+    initStudyAccess,
+    runAsUser,
+    setStudyCatalog,
+    verifiedEmail,
+} from './tools/shared/studyAccess.js';
 import { initPrompts } from './tools/shared/promptLoader.js';
 import { registerTools } from './toolRegistry.js';
 import { configureTelemetry, shutdownTelemetry } from './telemetry.js';
@@ -75,6 +83,7 @@ async function startHttp() {
             status: 'ok',
             service: 'cbioportal-navigator',
             version: '1.0.0',
+            studyFiltering: filteringEnabled() ? 'on' : 'off',
             baseUrl:
                 process.env.CBIOPORTAL_BASE_URL || 'https://www.cbioportal.org',
         });
@@ -82,6 +91,19 @@ async function startHttp() {
 
     app.post('/mcp', async (req, res) => {
         try {
+            // Per-user study filtering: only the chat may say who is asking.
+            const email = filteringEnabled()
+                ? verifiedEmail(req.headers)
+                : undefined;
+            if (filteringEnabled() && !email) {
+                res.status(401).json({
+                    jsonrpc: '2.0',
+                    error: { code: -32001, message: 'Unauthorized.' },
+                    id: null,
+                });
+                return;
+            }
+
             const server = createMcpServer();
             const transport = new StreamableHTTPServerTransport({
                 sessionIdGenerator: undefined,
@@ -92,8 +114,11 @@ async function startHttp() {
                 transport.close();
             });
 
-            await server.connect(transport);
-            await transport.handleRequest(req, res, req.body);
+            const handle = async () => {
+                await server.connect(transport);
+                await transport.handleRequest(req, res, req.body);
+            };
+            await (email ? runAsUser(email, handle) : handle());
         } catch (error) {
             console.error('Error handling MCP request:', error);
             if (!res.headersSent) {
@@ -154,6 +179,11 @@ async function main() {
     configureTelemetry();
 
     const mode = process.env.MCP_TRANSPORT || 'stdio';
+    const access = initStudyAccess(getPortalAuth() !== undefined, mode);
+    if (access.mode === 'on') setStudyCatalog(fetchStudyCatalog);
+    (mode === 'http' ? console.log : console.error)(
+        `Per-user study filtering: ${access.mode}`
+    );
     if (mode === 'http') {
         console.log('Starting in HTTP mode (Streamable HTTP transport)');
         await startHttp();

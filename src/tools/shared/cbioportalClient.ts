@@ -33,6 +33,7 @@
  */
 
 import { CBioPortalAPI, CBioPortalAPIInternal } from 'cbioportal-ts-api-client';
+import { authenticateApiClient } from './authenticatedApiClient.js';
 
 export class CbioportalApiClient {
     private api: CBioPortalAPI;
@@ -45,13 +46,18 @@ export class CbioportalApiClient {
             'https://www.cbioportal.org';
         this.api = new CBioPortalAPI(apiBaseUrl);
         this.internalApi = new CBioPortalAPIInternal(apiBaseUrl);
+        authenticateApiClient(this.api);
+        authenticateApiClient(this.internalApi);
     }
 
     /**
-     * Get all studies
+     * Get all studies the caller can read. On authenticated portals the list
+     * also contains studies marked `readPermission: false`; their data
+     * endpoints return 403, so they are excluded here.
      */
     async getAllStudies() {
-        return await this.api.getAllStudiesUsingGET({});
+        const studies = await this.api.getAllStudiesUsingGET({});
+        return studies.filter((study) => study.readPermission !== false);
     }
 
     /**

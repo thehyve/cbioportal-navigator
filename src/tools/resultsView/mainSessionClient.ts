@@ -14,6 +14,8 @@
  * Query parameters stored in a main session.
  * Mirrors the formOps object built in StudyViewPageStore.onSubmitQuery().
  */
+import { portalFetch } from '../shared/portalAuth.js';
+
 export interface MainSessionData {
     cancer_study_list: string;
     gene_list: string;
@@ -44,16 +46,16 @@ export class MainSessionClient {
     async createSession(data: MainSessionData): Promise<MainSessionResponse> {
         const url = `${this.baseUrl}/api/session/main_session`;
 
-        const response = await fetch(url, {
+        const response = await portalFetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data),
         });
 
         if (!response.ok) {
-            const errorText = await response.text();
+            await response.body?.cancel();
             throw new Error(
-                `Failed to create main session (${response.status}): ${errorText}`
+                `Failed to create main session (HTTP ${response.status}).`
             );
         }
 
